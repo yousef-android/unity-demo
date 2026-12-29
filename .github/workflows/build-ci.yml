@@ -22,18 +22,15 @@ jobs:
             --entrypoint bash \
             unityci/editor:ubuntu-6000.7.1f1-android-4.0.0 -c '
               set -uo pipefail
-              mkdir -p /root/.config/unity3d/Unity/licenses /root/.local/share/unity3d /root/.cache/unity3d
+              mkdir -p /root/.config/unity3d/Unity/licenses /root/.local/share/unity3d/Unity /root/.cache/unity3d
               chmod -R 777 /root/.config /root/.local /root/.cache
               printf "%s" "$UNITY_LICENSE" > /root/.config/unity3d/Unity/licenses/UnityEntitlementLicense.xml
-              echo "license file bytes: $(wc -c < /root/.config/unity3d/Unity/licenses/UnityEntitlementLicense.xml)"
-              echo "=== activation ==="
-              /opt/unity/Editor/Unity -batchmode -nographics -quit -logFile /tmp/act.log -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD"
-              echo "activation exit: $?"
-              grep -iE "No valid Unity Editor license|Successfully activated|License activation" /tmp/act.log | tail -5
+              printf "%s" "$UNITY_LICENSE" > /root/.local/share/unity3d/Unity/Unity_lic.ulf
+              ls -l /root/.config/unity3d/Unity/licenses /root/.local/share/unity3d/Unity
               echo "=== build ==="
               /opt/unity/Editor/Unity -batchmode -nographics -quit -logFile /tmp/build.log -projectPath /project -executeMethod BuildScript.PerformBuild -buildTarget Android
               echo "build exit: $?"
-              tail -40 /tmp/build.log
+              grep -iE "No valid Unity Editor license|Successfully activated|License activation|Build succeeded|Build failed|error CS|Exception" /tmp/build.log | tail -12
               ls -l /project/build 2>/dev/null || echo "no build dir"
             '
           echo "=== apk check ==="
