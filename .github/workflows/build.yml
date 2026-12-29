@@ -1,6 +1,14 @@
 name: Build Android APK
+
+# Needs a license the runner can activate. Unity Personal cannot be activated in
+# CI (manual activation is unsupported and the Hub license is machine-bound), so
+# this workflow only works with a Unity Pro serial:
+#   UNITY_SERIAL, UNITY_EMAIL, UNITY_PASSWORD  (repo secrets)
+# For Unity Personal, build locally with build.sh instead.
+
 on:
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,7 +20,7 @@ jobs:
           key: Library-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
       - uses: game-ci/unity-builder@v4
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
