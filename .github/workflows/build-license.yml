@@ -1,0 +1,32 @@
+name: Build APK (license file)
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show image editor path
+        run: |
+          docker pull unityci/editor:ubuntu-6000.7.1f1-android-4.0.0 >/dev/null
+          docker run --rm --entrypoint bash unityci/editor:ubuntu-6000.7.1f1-android-4.0.0 -c "ls /opt/unity/Editor/Unity 2>/dev/null || find / -maxdepth 4 -name Unity -type f 2>/dev/null | head -5"
+      - name: Build
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          mkdir -p "$PWD/.unity-license"
+          printf '%s' "$UNITY_LICENSE" > "$PWD/.unity-license/UnityEntitlementLicense.xml"
+          docker run --rm \
+            -v "$PWD":/project \
+            -v "$PWD/.unity-license":/root/.config/unity3d/Unity/licenses \
+            -w /project \
+            --shm-size=1025m \
+            --entrypoint /opt/unity/Editor/Unity \
+            unityci/editor:ubuntu-6000.7.1f1-android-4.0.0 \
+            -batchmode -nographics -quit -logFile - \
+            -projectPath /project -executeMethod BuildScript.PerformBuild -buildTarget Android
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apk
+          path: build/unity-demo.apk
