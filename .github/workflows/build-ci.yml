@@ -6,36 +6,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unity CLI session and license
+      - name: Activate and build
         env:
-          UNITY_KEYRING: ${{ secrets.UNITY_KEYRING }}
-        run: |
-          set -uo pipefail
-          curl -sSL -o /tmp/ucli.deb "https://hub-dist.unity3d.com/artifactory/hub-debian-prod-local/pool/main/u/unity-cli/unity-cli_amd64/unity-cli_1.4.0_amd64.deb"
-          dpkg-deb -x /tmp/ucli.deb /tmp/ucli
-          export PATH=/tmp/ucli/usr/bin:$PATH
-          export UNITY_NO_BANNER=1
-          mkdir -p "$HOME/.local/share/unity-keyring"
-          printf '%s' "$UNITY_KEYRING" > "$HOME/.local/share/unity-keyring/insecure-storage"
-          chmod 600 "$HOME/.local/share/unity-keyring/insecure-storage"
-          unity auth status || true
-          unity license activate --personal --accept-eula || true
-          unity license status || true
-          ls -l "$HOME/.config/unity3d/Unity/licenses" 2>/dev/null || echo "no license dir"
-      - name: Build
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
         run: |
           set -uo pipefail
           rm -rf build
           docker run --rm \
             -v "$PWD":/project \
-            -v "$HOME/.config":/root/.config \
-            -v "$HOME/.local":/root/.local \
             -w /project --shm-size=1025m -e HOME=/root \
-            --entrypoint /opt/unity/Editor/Unity \
-            unityci/editor:ubuntu-6000.7.1f1-android-4.0.0 \
-            -batchmode -nographics -quit -logFile /tmp/b.log \
-            -projectPath /project -executeMethod BuildScript.PerformBuild -buildTarget Android || true
-          docker run --rm -v "$PWD":/project --entrypoint bash unityci/editor:ubuntu-6000.7.1f1-android-4.0.0 -c 'ls -l /project/build 2>/dev/null || echo "no build dir"'
+            -e UNITY_EMAIL -e UNITY_PASSWORD -e UNITY_LICENSE \
+            --entrypoint bash \
+            unityci/editor:ubuntu-6000.7.1f1-android-4.0.0 -c '
+              set -uo pipefail
+              mkdir -p /root/.config/unity3d/Unity/licenses /root/.local/share/unity3d/Unity /root/.cache/unity3d
+              chmod -R 777 /root/.config /root/.local /root/.cache
+              printf "%s" "$UNITY_LICENSE" > /root/.config/unity3d/Unity/licenses/UnityEntitlementLicense.xml
+              echo "=== activation ==="
+              /opt/unity/Editor/Unity -batchmode -nographics -quit -logFile /tmp/act.log -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -projectPath /project
+              echo "activation exit: $?"
+              grep -iE "No valid Unity Editor license|Successfully activated|Access token|License activation" /tmp/act.log | tail -6
+              echo "=== build ==="
+              /opt/unity/Editor/Unity -batchmode -nographics -quit -logFile /tmp/b.log -projectPath /project -executeMethod BuildScript.PerformBuild -buildTarget Android
+              echo "build exit: $?"
+              grep -iE "No valid Unity Editor license|Build succeeded|Build failed|error CS|Exception|abort" /tmp/b.log | tail -10
+              ls -l /project/build 2>/dev/null || echo "no build dir"
+            '
+          echo "=== apk check ==="
+          ls -l build/ 2>/dev/null || true
           test -s build/unity-demo.apk && echo "APK OK: $(wc -c < build/unity-demo.apk) bytes" || (echo "APK MISSING"; exit 1)
       - uses: actions/upload-artifact@v4
         if: always()
