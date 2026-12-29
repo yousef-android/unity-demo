@@ -1,4 +1,4 @@
-name: Build APK (license file)
+name: Build APK (license file - machine-bound, not usable in CI)
 on:
   workflow_dispatch:
 jobs:
